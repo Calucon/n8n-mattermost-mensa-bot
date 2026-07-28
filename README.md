@@ -90,6 +90,40 @@ Because dependency logic builds outward, files should be imported into your targ
 2. Import the main orchestration script: `Mensa Food.json`.
 3. Open the newly imported parent workflow `Mensa Food.json`. Open each individual `Execute Workflow` node block, click the dropdown picker interface, and manually re-select the respective child sub-workflows to bind them to your local installation IDs.
 
+### 4. Required n8n Environment Variables
+
+Mattermost interactive buttons embed an **absolute callback URL**, which the Mattermost server freezes into the message at post time and never lets you change afterwards. The five `Execute Workflow` nodes that pass `webhook_url` therefore build that URL from the instance's own webhook origin:
+
+```js
+={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9
+```
+
+Your n8n instance therefore needs **both** of these set:
+
+| Variable | Value | Why |
+| --- | --- | --- |
+| `WEBHOOK_URL` | the public origin serving webhooks, e.g. `https://n8n.yourdomain.tld` | Not set by default — without it n8n derives the webhook base internally from `N8N_HOST`/`N8N_PROTOCOL`/`N8N_PORT` and the variable is simply absent from the process environment. A trailing slash is fine, the expression strips it. `N8N_WEBHOOK_URL` is accepted as an alternative name. |
+| `N8N_BLOCK_ENV_ACCESS_IN_NODE` | `false` | When this is enabled, expressions cannot read `$env` at all and the node fails with **`access to env vars denied`**. |
+
+To verify, open the `Webhook` node's expression editor and **run the node** — do not trust the inline preview, which cannot resolve `$env` and always reports `[ERROR: not accessible via UI, please run node]` even on a correctly configured instance. Docker Compose example:
+
+```yaml
+services:
+  n8n:
+    environment:
+      - WEBHOOK_URL=https://n8n.yourdomain.tld/
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+```
+
+If neither variable name resolves, the expression throws and the execution fails visibly — deliberately, so a misconfigured instance surfaces as a failed execution instead of silently posting buttons nobody can click. n8n Cloud blocks `$env` unconditionally and cannot use this approach; there, substitute the URL at deploy time instead.
+
+Two consequences worth knowing:
+
+* **Never let a run started from the editor's "Listen for test event" post a message.** That was the original cause of buttons that worked exactly once: `$json.webhookUrl` resolved to the `/webhook-test/…` URL, which n8n deregisters after a single request. The `$env`-derived URL above is immune, which is the whole reason it isn't taken from the incoming request.
+* **Messages already in Mattermost keep whatever URL they were posted with.** Fixing the workflow cannot repair them — delete the old posts, or their buttons stay broken forever.
+
+The URL is deliberately not hardcoded in this repo: button clicks and dialog submissions carry **no verification token** (only slash commands do), so the webhook URL is effectively the bot's only credential — anyone holding it can make the bot post to arbitrary channels and read or delete any user's alerts.
+
 ---
 
 ## 🔄 Deploying Updates to a Live Instance

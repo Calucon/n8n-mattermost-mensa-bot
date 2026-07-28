@@ -297,7 +297,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "channel_id": "={{ $json.body.channel_id }}",
-            "webhook_url": "={{ $json.webhookUrl }}"
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
           },
           "matchingColumns": [
             "response_url"
@@ -351,7 +351,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "response_url": "={{ $json.body.response_url }}",
-            "webhook_url": "={{ $json.webhookUrl }}"
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
           },
           "matchingColumns": [
             "response_url"
@@ -533,7 +533,7 @@
             "response_url": "={{ $json.body.response_url }}",
             "channel_id": "={{ $json.body.channel_id }}",
             "user_id": "={{ $json.body.user_id }}",
-            "webhook_url": "={{ $json.webhookUrl }}"
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
           },
           "matchingColumns": [],
           "schema": [
@@ -594,6 +594,8 @@
     },
     {
       "parameters": {
+        "respondWith": "json",
+        "responseBody": "{}",
         "options": {}
       },
       "type": "n8n-nodes-base.respondToWebhook",
@@ -618,7 +620,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "user_id": "={{ $json.body.user_id }}",
-            "webhook_url": "={{ $json.webhookUrl }}",
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9",
             "trigger_id": "={{ $json.body.trigger_id }}"
           },
           "matchingColumns": [],
@@ -864,7 +866,7 @@
           ]
         },
         "options": {
-          "fallbackOutput": "extra"
+          "fallbackOutput": "none"
         }
       },
       "type": "n8n-nodes-base.switch",
@@ -975,7 +977,8 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "channel_id": "z1qu1jqxhj8itesa1jmdkqf51w"
+            "channel_id": "z1qu1jqxhj8itesa1jmdkqf51w",
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
           },
           "matchingColumns": [],
           "schema": [
@@ -1206,13 +1209,6 @@
         [
           {
             "node": "Edit Fields2",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Call 'Mensa Food Show Menu'",
             "type": "main",
             "index": 0
           }
