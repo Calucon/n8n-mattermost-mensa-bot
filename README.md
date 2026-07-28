@@ -169,11 +169,20 @@ A create/rewire run **never commits anything itself** — it rewrites the affect
 
 Note that in dry-run mode a reference to a workflow that would need creating can't be fully previewed (there's no id to preview yet) — it's reported as "pending creation" instead. Run for real to see the actual resolved wiring.
 
-Locally, the same script can be run directly:
+Locally, the same script can be run directly. Copy `.env.example` to `.env` (already gitignored), fill it in, and run it — `deploy.py` reads that file on its own if it's present, so the key stays out of your shell history:
 
 ```bash
-N8N_BASE_URL="https://n8n.yourdomain.tld" N8N_API_KEY="..." DRY_RUN=true python3 deploy.py
+cp .env.example .env   # then edit it
+python3 deploy.py
 ```
+
+It prints which variable *names* it picked up (never their values). Real environment variables always take precedence over the file, so a one-off override still works without editing it:
+
+```bash
+DRY_RUN=false ONLY_FILE="Mensa Food.json" python3 deploy.py
+```
+
+An empty value counts as unset, so a placeholder line like `N8N_API_KEY=""` won't mask a missing key — you get a named error instead of a traceback. Without a `.env` at all, plain exports work as before ([direnv](https://direnv.net/), a shell function, your password manager's CLI, …). Note the API key itself is only displayed once when you create it in n8n — it can't be read back later, from n8n or from GitHub Secrets, so a genuinely lost key means revoking it and creating a new one.
 
 n8n keeps its own version history per workflow (visible in the editor), so a bad deploy can be rolled back from there if needed.
 
