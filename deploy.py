@@ -9,6 +9,12 @@ WORKFLOWS_DIR = "workflows"
 UPDATE_FIELDS = ("name", "nodes", "connections", "settings", "staticData")
 CREATE_FIELDS = ("name", "nodes", "connections", "settings")
 
+# Mattermost interactive buttons carry an absolute callback URL that gets frozen
+# into the posted message. Since button clicks are unauthenticated, that URL is
+# the bot's only credential -- so the tracked JSON holds this placeholder and the
+# real base is injected from a secret at push time, never committed.
+WEBHOOK_BASE_SENTINEL = "__N8N_WEBHOOK_BASE__"
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -65,6 +71,22 @@ def find_workflow_refs(nodes):
             yield ref
 
 
+def substitute(obj, sentinel, value):
+    """Return a copy of obj with sentinel replaced in every string it contains.
+
+    Never mutates obj -- the pristine dict is what gets written back to the
+    tracked file by save_workflow and uploaded as a CI artifact, so the injected
+    value must only ever exist in the outbound API payload.
+    """
+    if isinstance(obj, str):
+        return obj.replace(sentinel, value)
+    if isinstance(obj, list):
+        return [substitute(v, sentinel, value) for v in obj]
+    if isinstance(obj, dict):
+        return {k: substitute(v, sentinel, value) for k, v in obj.items()}
+    return obj
+
+
 def rewire_references(workflow, name_to_id, local_names):
     """Rewrite cross-workflow references to match current ids, resolved by name.
 
@@ -95,6 +117,8 @@ def rewire_references(workflow, name_to_id, local_names):
 def main():
     base_url = os.environ["N8N_BASE_URL"]
     api_key = os.environ["N8N_API_KEY"]
+    # Hard-fail if absent, so the sentinel can never reach the live instance.
+    webhook_base = os.environ["N8N_WEBHOOK_BASE"].rstrip("/")
     dry_run = os.environ.get("DRY_RUN", "true").lower() == "true"
     allow_create = os.environ.get("ALLOW_CREATE", "false").lower() == "true"
     only_file = os.environ.get("ONLY_FILE", "").strip()
@@ -153,7 +177,8 @@ def main():
             print(f"🔍 {filename} -> name='{name}': would CREATE (no live workflow with this name yet)")
             continue
 
-        payload = {k: workflow[k] for k in CREATE_FIELDS if k in workflow}
+        payload_wf = substitute(workflow, WEBHOOK_BASE_SENTINEL, webhook_base)
+        payload = {k: payload_wf[k] for k in CREATE_FIELDS if k in payload_wf}
         status, result = api_request(base_url, api_key, "POST", "/workflows", payload)
         if status not in (200, 201):
             print(f"❌ FAIL {filename}: could not create '{name}' (HTTP {status}): {result}")
@@ -199,10 +224,15 @@ def main():
             failures += 1
             continue
 
+        # Compare (and push) the substituted form: live nodes contain the real
+        # webhook base, so diffing the sentinel version would report a change on
+        # every run and never settle to "no changes".
+        payload_wf = substitute(workflow, WEBHOOK_BASE_SENTINEL, webhook_base)
+
         changed = (
-            workflow.get("nodes") != current.get("nodes")
-            or workflow.get("connections") != current.get("connections")
-            or workflow.get("settings") != current.get("settings")
+            payload_wf.get("nodes") != current.get("nodes")
+            or payload_wf.get("connections") != current.get("connections")
+            or payload_wf.get("settings") != current.get("settings")
         )
 
         if dry_run:
@@ -214,7 +244,7 @@ def main():
             print(f"⏭️  SKIP {filename}: no changes detected")
             continue
 
-        payload = {k: workflow[k] for k in UPDATE_FIELDS if k in workflow}
+        payload = {k: payload_wf[k] for k in UPDATE_FIELDS if k in payload_wf}
         status, result = api_request(base_url, api_key, "PUT", f"/workflows/{wf_id}", payload)
         if status == 200:
             print(f"✅ {filename} -> id={wf_id} name='{name}' updated")

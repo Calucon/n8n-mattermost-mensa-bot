@@ -90,6 +90,9 @@ Because dependency logic builds outward, files should be imported into your targ
 2. Import the main orchestration script: `Mensa Food.json`.
 3. Open the newly imported parent workflow `Mensa Food.json`. Open each individual `Execute Workflow` node block, click the dropdown picker interface, and manually re-select the respective child sub-workflows to bind them to your local installation IDs.
 
+> [!IMPORTANT]
+> A raw JSON import leaves the `__N8N_WEBHOOK_BASE__` placeholder in the five `Execute Workflow` nodes that pass `webhook_url`, so every interactive button will be dead until a deploy run substitutes it (see [Add Repository Secrets](#2-add-repository-secrets)). Buttons already posted to Mattermost keep whatever URL they were created with — delete those messages after fixing the URL, or they stay broken forever.
+
 ---
 
 ## 🔄 Deploying Updates to a Live Instance
@@ -113,6 +116,13 @@ Under **Settings → Secrets and variables → Actions**, add:
 
 * `N8N_BASE_URL` — e.g. `https://n8n.yourdomain.tld`
 * `N8N_API_KEY` — the key created above
+* `N8N_WEBHOOK_BASE` — the origin serving the **production webhook**, e.g. `https://n8n.yourdomain.tld` (no trailing slash, no `/webhook` suffix)
+
+`N8N_WEBHOOK_BASE` is not the same setting as `N8N_BASE_URL`: the latter is the REST-API host, and behind a reverse proxy the two can differ. Take the authoritative value from the **Production URL** shown on the `Webhook` node in the live `Mensa Food` workflow, and confirm it matches the Request URL registered for the `/lunch` slash command in Mattermost.
+
+#### Why the webhook URL isn't committed
+
+Mattermost interactive buttons embed an absolute callback URL, which the server freezes into the posted message. Button clicks and dialog submissions carry **no verification token** (only slash commands do), so that URL is effectively the bot's only credential — anyone holding it can make the bot post to arbitrary channels and read or delete any user's alerts. The tracked JSON therefore contains the placeholder `__N8N_WEBHOOK_BASE__`, and `deploy.py` substitutes `N8N_WEBHOOK_BASE` into the outbound API payload only. The real URL is never written back to the repo or into the deploy run's uploaded artifacts.
 
 ### 3. Run the Deploy Workflow
 

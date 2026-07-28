@@ -689,6 +689,7 @@
       "parameters": {
         "resource": "user",
         "operation": "getAll",
+        "returnAll": true,
         "additionalFields": {
           "inChannel": "={{ $json.channel_id }}"
         }
