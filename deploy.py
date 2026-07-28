@@ -6,11 +6,68 @@ import urllib.error
 import urllib.request
 
 WORKFLOWS_DIR = "workflows"
+ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+# The Cloudflare in front of the n8n instance filters on User-Agent, so urllib's
+# default ("Python-urllib/x.y") gets a 403/error-1010 and this script must identify
+# itself instead. Two constraints when changing this string:
+#   - it must not contain the substring "bot" (anywhere, including inside a URL --
+#     so the repo URL can't be added here): those requests get an empty HTTP 204
+#     instead of reaching n8n at all.
+#   - it must not start with "Python-urllib".
+USER_AGENT = "n8n-mensa-deploy/1.0"
 UPDATE_FIELDS = ("name", "nodes", "connections", "settings", "staticData")
 CREATE_FIELDS = ("name", "nodes", "connections", "settings")
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+
+
+def load_env_file(path=None):
+    """Load KEY=value pairs from the .env file next to this script, if it exists.
+
+    Returns the names of the variables it set (never their values -- these are
+    printed). Anything already present in the real environment is left alone, so
+    an inline `N8N_API_KEY=... python3 deploy.py` still wins over the file.
+    Empty values count as unset for every variable this script reads, so a
+    placeholder line like `N8N_API_KEY=""` doesn't mask a missing key.
+    """
+    path = path or ENV_FILE
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        return []
+
+    loaded = []
+    for lineno, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].lstrip()
+        key, sep, value = line.partition("=")
+        key = key.strip()
+        if not sep or not key:
+            print(f"⚠️  {os.path.basename(path)}:{lineno}: ignoring line, expected KEY=value")
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]  # strip matching surrounding quotes
+        elif " #" in value:
+            value = value.split(" #", 1)[0].rstrip()  # trailing comment on an unquoted value
+        if not value or key in os.environ:
+            continue
+        os.environ[key] = value
+        loaded.append(key)
+    return loaded
+
+
+def require_env(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        print(f"❌ {name} is not set -- export it, or add it to {ENV_FILE} (see .env.example)")
+        sys.exit(1)
+    return value
 
 
 def load_workflow(path):
@@ -31,6 +88,7 @@ def api_request(base_url, api_key, method, path, body=None):
     req.add_header("X-N8N-API-KEY", api_key)
     req.add_header("Content-Type", "application/json")
     req.add_header("Accept", "application/json")
+    req.add_header("User-Agent", USER_AGENT)
     try:
         with urllib.request.urlopen(req) as resp:
             raw = resp.read().decode("utf-8")
@@ -93,8 +151,12 @@ def rewire_references(workflow, name_to_id, local_names):
 
 
 def main():
-    base_url = os.environ["N8N_BASE_URL"]
-    api_key = os.environ["N8N_API_KEY"]
+    from_env_file = load_env_file()
+    if from_env_file:
+        print(f"📄 Loaded {', '.join(from_env_file)} from {os.path.basename(ENV_FILE)}")
+
+    base_url = require_env("N8N_BASE_URL")
+    api_key = require_env("N8N_API_KEY")
     dry_run = os.environ.get("DRY_RUN", "true").lower() == "true"
     allow_create = os.environ.get("ALLOW_CREATE", "false").lower() == "true"
     only_file = os.environ.get("ONLY_FILE", "").strip()
