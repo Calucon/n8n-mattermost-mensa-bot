@@ -35,7 +35,6 @@ jobs:
               env:
                   N8N_BASE_URL: ${{ secrets.N8N_BASE_URL }}
                   N8N_API_KEY: ${{ secrets.N8N_API_KEY }}
-                  N8N_LUNCH_WEBHOOK_BASE: ${{ secrets.N8N_LUNCH_WEBHOOK_BASE }}
                   DRY_RUN: ${{ inputs.dry_run }}
                   ONLY_FILE: ${{ inputs.only_file }}
                   ALLOW_CREATE: ${{ inputs.allow_create }}
