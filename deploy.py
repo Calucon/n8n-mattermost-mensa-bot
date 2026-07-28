@@ -13,7 +13,7 @@ CREATE_FIELDS = ("name", "nodes", "connections", "settings")
 # into the posted message. Since button clicks are unauthenticated, that URL is
 # the bot's only credential -- so the tracked JSON holds this placeholder and the
 # real base is injected from a secret at push time, never committed.
-WEBHOOK_BASE_SENTINEL = "__N8N_WEBHOOK_BASE__"
+WEBHOOK_BASE_SENTINEL = "__N8N_LUNCH_WEBHOOK_BASE__"
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -118,7 +118,7 @@ def main():
     base_url = os.environ["N8N_BASE_URL"]
     api_key = os.environ["N8N_API_KEY"]
     # Hard-fail if absent, so the sentinel can never reach the live instance.
-    webhook_base = os.environ["N8N_WEBHOOK_BASE"].rstrip("/")
+    webhook_base = os.environ["N8N_LUNCH_WEBHOOK_BASE"].rstrip("/")
     dry_run = os.environ.get("DRY_RUN", "true").lower() == "true"
     allow_create = os.environ.get("ALLOW_CREATE", "false").lower() == "true"
     only_file = os.environ.get("ONLY_FILE", "").strip()
