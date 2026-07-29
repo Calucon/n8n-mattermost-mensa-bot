@@ -189,6 +189,18 @@ DRY_RUN=false ONLY_FILE="Mensa Food.json" python3 deploy.py
 
 An empty value counts as unset, so a placeholder line like `N8N_API_KEY=""` won't mask a missing key — you get a named error instead of a traceback. Without a `.env` at all, plain exports work as before ([direnv](https://direnv.net/), a shell function, your password manager's CLI, …). Note the API key itself is only displayed once when you create it in n8n — it can't be read back later, from n8n or from GitHub Secrets, so a genuinely lost key means revoking it and creating a new one.
 
+### 5. Workflow `settings` and the API Schema
+
+The n8n editor stores some workflow settings that its own public API refuses to accept: the API declares `settings` with `additionalProperties: false`, so a single unrecognised key fails the *entire* request with
+
+```
+HTTP 400: {"message":"request/body/settings must NOT have additional properties"}
+```
+
+`binaryMode` is one such key — the editor writes it, the API rejects it. Since `workflows/*.json` are exports from that editor, `deploy.py` filters `settings` down to the keys the API documents (`API_SETTINGS_KEYS`, taken from the `workflowSettings` schema in `<your-instance>/api/v1/openapi.yml`) before sending, and diffs on the filtered form too — otherwise a live-only key would look like a pending change on every single run. Dropped keys are reported as an `ℹ️` line rather than failing the deploy.
+
+Omitting a key is safe: n8n *merges* the submitted `settings` into the stored ones, so a value only the editor can set (verified with `binaryMode`) survives a deploy untouched. If your instance rejects a key not yet in that list, add it there after confirming it against your own `openapi.yml`.
+
 n8n keeps its own version history per workflow (visible in the editor), so a bad deploy can be rolled back from there if needed.
 
 ---

@@ -1253,8 +1253,7 @@
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "binaryMode": "separate"
+    "availableInMCP": false
   },
   "versionId": "5b379a6e-c840-4f71-9dbe-679819001cf9",
   "meta": {
