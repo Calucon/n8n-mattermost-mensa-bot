@@ -17,6 +17,30 @@ ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 USER_AGENT = "n8n-mensa-deploy/1.0"
 UPDATE_FIELDS = ("name", "nodes", "connections", "settings", "staticData")
 CREATE_FIELDS = ("name", "nodes", "connections", "settings")
+# The public API declares `settings` with `additionalProperties: false`, so any key the
+# n8n UI stores but the API doesn't accept -- `binaryMode` is one -- fails the whole
+# request with HTTP 400 "request/body/settings must NOT have additional properties".
+# Exported workflows do carry those keys, so drop them from outbound payloads, and diff
+# on the filtered form too: otherwise a live-only key reads as a pending change forever.
+# Sourced from the workflowSettings schema in <base>/api/v1/openapi.yml.
+API_SETTINGS_KEYS = frozenset(
+    (
+        "saveExecutionProgress",
+        "saveManualExecutions",
+        "saveDataErrorExecution",
+        "saveDataSuccessExecution",
+        "executionTimeout",
+        "errorWorkflow",
+        "timezone",
+        "executionOrder",
+        "callerPolicy",
+        "callerIds",
+        "timeSavedPerExecution",
+        "redactionPolicy",
+        "availableInMCP",
+        "customTelemetryTags",
+    )
+)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -79,6 +103,27 @@ def save_workflow(path, workflow):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(workflow, f, indent=2, ensure_ascii=False)
         f.write("\n")
+
+
+def api_settings(workflow):
+    """Split a workflow's `settings` into what the public API accepts and what it rejects.
+
+    Returns (accepted_settings, dropped_key_names). A non-dict `settings` is passed
+    through untouched so the API -- not this script -- reports the schema error.
+    """
+    settings = workflow.get("settings")
+    if not isinstance(settings, dict):
+        return settings, ()
+    accepted = {k: v for k, v in settings.items() if k in API_SETTINGS_KEYS}
+    return accepted, tuple(sorted(set(settings) - API_SETTINGS_KEYS))
+
+
+def api_payload(workflow, fields):
+    """Build an outbound payload, with `settings` reduced to API-accepted keys."""
+    payload = {k: workflow[k] for k in fields if k in workflow}
+    if "settings" in payload:
+        payload["settings"], _ = api_settings(workflow)
+    return payload
 
 
 def api_request(base_url, api_key, method, path, body=None):
@@ -215,7 +260,7 @@ def main():
             print(f"🔍 {filename} -> name='{name}': would CREATE (no live workflow with this name yet)")
             continue
 
-        payload = {k: workflow[k] for k in CREATE_FIELDS if k in workflow}
+        payload = api_payload(workflow, CREATE_FIELDS)
         status, result = api_request(base_url, api_key, "POST", "/workflows", payload)
         if status not in (200, 201):
             print(f"❌ FAIL {filename}: could not create '{name}' (HTTP {status}): {result}")
@@ -261,11 +306,19 @@ def main():
             failures += 1
             continue
 
+        local_settings, dropped = api_settings(workflow)
+        live_settings, _ = api_settings(current)
         changed = (
             workflow.get("nodes") != current.get("nodes")
             or workflow.get("connections") != current.get("connections")
-            or workflow.get("settings") != current.get("settings")
+            or local_settings != live_settings
         )
+        if dropped:
+            print(
+                f"ℹ️  {filename}: settings key(s) {', '.join(dropped)} are not in the public "
+                f"API schema -- omitted from the payload, so the live workflow falls back to "
+                f"the instance default for them"
+            )
 
         if dry_run:
             marker = "would UPDATE" if changed else "no changes"
@@ -276,7 +329,7 @@ def main():
             print(f"⏭️  SKIP {filename}: no changes detected")
             continue
 
-        payload = {k: workflow[k] for k in UPDATE_FIELDS if k in workflow}
+        payload = api_payload(workflow, UPDATE_FIELDS)
         status, result = api_request(base_url, api_key, "PUT", f"/workflows/{wf_id}", payload)
         if status == 200:
             print(f"✅ {filename} -> id={wf_id} name='{name}' updated")
