@@ -95,7 +95,7 @@ Because dependency logic builds outward, files should be imported into your targ
 Mattermost interactive buttons embed an **absolute callback URL**, which the Mattermost server freezes into the message at post time and never lets you change afterwards. The five `Execute Workflow` nodes that pass `webhook_url` therefore build that URL from the instance's own webhook origin:
 
 ```js
-={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL).replace(/\/$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9
+={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL || '').trim().replace(/^[\s'\x22]+|[\s'\x22]+$/g, '').replace(/\/+$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9
 ```
 
 Your n8n instance therefore needs **both** of these set:
@@ -104,6 +104,11 @@ Your n8n instance therefore needs **both** of these set:
 | --- | --- | --- |
 | `WEBHOOK_URL` | the public origin serving webhooks, e.g. `https://n8n.yourdomain.tld` | Not set by default — without it n8n derives the webhook base internally from `N8N_HOST`/`N8N_PROTOCOL`/`N8N_PORT` and the variable is simply absent from the process environment. A trailing slash is fine, the expression strips it. `N8N_WEBHOOK_URL` is accepted as an alternative name. |
 | `N8N_BLOCK_ENV_ACCESS_IN_NODE` | `false` | When this is enabled, expressions cannot read `$env` at all and the node fails with **`access to env vars denied`**. |
+
+> [!WARNING]
+> **Set the value without surrounding quotes.** Docker's `env_file` (and `--env-file`) does *not* strip quotation marks — `WEBHOOK_URL="https://n8n.example.org/"` makes the literal value `"https://n8n.example.org/"`, quotes included. That yields the malformed URL `"https://n8n.example.org/"/webhook/…`, which Mattermost silently stores as an empty button URL: the buttons render but clicking them never reaches n8n, and no execution appears at all. n8n also uses this variable for its *own* webhook URLs, so a quoted value corrupts more than just these buttons. The expression above defensively strips surrounding quotes and whitespace, but fix the variable anyway. Quotes *are* stripped inside a `docker-compose.yml` `environment:` block, which is why the same value can behave differently depending on where it's declared.
+
+If the resolved URL still isn't a usable absolute `https://…/webhook/…`, the menu post appends a visible hint telling users to fall back to the slash commands, instead of silently showing dead buttons.
 
 To verify, open the `Webhook` node's expression editor and **run the node** — do not trust the inline preview, which cannot resolve `$env` and always reports `[ERROR: not accessible via UI, please run node]` even on a correctly configured instance. Docker Compose example:
 

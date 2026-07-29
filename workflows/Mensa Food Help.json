@@ -156,7 +156,8 @@
   "active": true,
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "versionId": "4f5ea6bb-efef-45b7-ac82-80bf5e52c3f5",
   "meta": {

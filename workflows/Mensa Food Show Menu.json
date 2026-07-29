@@ -621,7 +621,7 @@
     {
       "parameters": {
         "channelId": "={{ $json.channel_id }}",
-        "message": "={{ $json.text }}",
+        "message": "={{ $json.text }}{{ /^https?:\\/\\/[^\\s]+\\/webhook\\/[0-9a-f-]+$/.test($json.webhook_url || '') ? '' : '\\n\\n> ⚠️ The buttons above are unavailable on this post — use the slash commands instead: `/lunch list`, `/lunch sub <keyword> [diet]`, `/lunch unsub <keyword>` or `/lunch help`.' }}",
         "attachments": [
           {
             "actions": {
@@ -1254,7 +1254,8 @@
   "active": true,
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "versionId": "4803e2c5-c3ad-4881-935f-fa4746601f1d",
   "meta": {
