@@ -634,7 +634,8 @@
   "active": true,
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "versionId": "dc4262a2-622c-4450-bda0-831bbf933bc2",
   "meta": {

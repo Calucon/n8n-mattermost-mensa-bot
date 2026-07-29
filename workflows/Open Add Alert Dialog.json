@@ -70,7 +70,8 @@
   "active": true,
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "versionId": "c2b2eb68-83cf-479b-8a6d-c8e9177c47af",
   "meta": {
