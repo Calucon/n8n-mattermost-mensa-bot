@@ -297,7 +297,8 @@
           "mappingMode": "defineBelow",
           "value": {
             "channel_id": "={{ $json.body.channel_id }}",
-            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL || '').trim().replace(/^[\\s'\\x22]+|[\\s'\\x22]+$/g, '').replace(/\\/+$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL || '').trim().replace(/^[\\s'\\x22]+|[\\s'\\x22]+$/g, '').replace(/\\/+$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9",
+            "source": "command"
           },
           "matchingColumns": [
             "response_url"
@@ -316,6 +317,16 @@
             {
               "id": "webhook_url",
               "displayName": "webhook_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -978,7 +989,8 @@
           "mappingMode": "defineBelow",
           "value": {
             "channel_id": "z1qu1jqxhj8itesa1jmdkqf51w",
-            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL || '').trim().replace(/^[\\s'\\x22]+|[\\s'\\x22]+$/g, '').replace(/\\/+$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9"
+            "webhook_url": "={{ ($env.WEBHOOK_URL || $env.N8N_WEBHOOK_URL || '').trim().replace(/^[\\s'\\x22]+|[\\s'\\x22]+$/g, '').replace(/\\/+$/, '') }}/webhook/a2c42a32-9f4b-4aad-b57c-cf388c1f82d9",
+            "source": "schedule"
           },
           "matchingColumns": [],
           "schema": [
@@ -995,6 +1007,16 @@
             {
               "id": "webhook_url",
               "displayName": "webhook_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
               "required": false,
               "defaultMatch": false,
               "display": true,
