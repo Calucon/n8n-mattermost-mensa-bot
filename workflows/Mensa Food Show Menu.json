@@ -16,7 +16,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -2832,
+        -3280,
         352
       ],
       "id": "65b7b49d-464b-4af4-ae81-56e831821d26",
@@ -52,7 +52,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -3104,
+        -3552,
         352
       ],
       "id": "c9f3ecd3-f67f-4f5c-b5df-cbb59c0b7388",
@@ -70,7 +70,7 @@
       "type": "n8n-nodes-base.xml",
       "typeVersion": 1,
       "position": [
-        -2432,
+        -2880,
         240
       ],
       "id": "e477e55c-51a8-4b4a-b64a-d7bdea73d75d",
@@ -85,7 +85,7 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        -2192,
+        -2640,
         224
       ],
       "id": "da66e7ef-910b-4ba1-af68-681b335a8b72",
@@ -99,7 +99,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1952,
+        -2400,
         208
       ],
       "id": "186dd6c1-e2f2-49ae-a2e5-d95f5a21ae17",
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        -992,
+        -1440,
         272
       ],
       "id": "94c312f7-faac-4bad-a67e-495c4808dbdd",
@@ -194,7 +194,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        -1424,
+        -1872,
         176
       ],
       "id": "d5e95788-fe84-4448-8860-a3d6d6da4710",
@@ -455,7 +455,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1712,
+        -2160,
         192
       ],
       "id": "7d9afb23-7535-4721-899d-2dc95888f703",
@@ -467,7 +467,7 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        -2096,
+        -2544,
         864
       ],
       "id": "aa60efe6-4f9c-497a-8725-df81a87dd332",
@@ -478,7 +478,7 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        -1552,
+        -2000,
         864
       ],
       "id": "c4a0cacf-bd12-4f54-b6ee-2ce86e552305",
@@ -528,6 +528,9 @@
             },
             {
               "name": "webhook_url"
+            },
+            {
+              "name": "source"
             }
           ]
         }
@@ -535,7 +538,7 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        -3472,
+        -3920,
         -48
       ],
       "id": "6492446e-e18b-4432-af5d-17ac56e796a3",
@@ -581,7 +584,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        -2880,
+        -3328,
         -368
       ],
       "id": "d3de49e8-d27a-48b0-ad56-fb429c138355",
@@ -597,7 +600,7 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        -2112,
+        -2560,
         -496
       ],
       "id": "2ba493ed-b339-4bf9-aa95-97ca4f8d514e",
@@ -697,7 +700,7 @@
       "type": "n8n-nodes-base.mattermost",
       "typeVersion": 1,
       "position": [
-        -2880,
+        -3328,
         -592
       ],
       "id": "f93dbea5-a227-440e-9932-f0c086414698",
@@ -727,7 +730,7 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        -2544,
+        -2992,
         -496
       ],
       "id": "e7ad8e8d-1505-4145-84f9-040e261c6d23",
@@ -761,11 +764,133 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.3,
       "position": [
-        -2336,
+        -2784,
         -496
       ],
       "id": "43c41ae4-7fd0-4d4c-b4e2-92f4074b2d4f",
       "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The feed keeps listing days on which the Mensa is closed, with a placeholder item instead of dishes:\n//   whole day closed:        \"Closed until and including 06/01/2027\"  (de: \"geschlossen bis einschließlich 06/01/2027\")\n//   single counter closed:   \"Pasta | closed\"  (on an otherwise normal day)\n// Drop those placeholder items. If nothing else is left, the whole Mensa is closed today.\nconst CLOSED = /^\\s*(closed|geschlossen)\\b/i;\nconst DATE = /(\\d{1,2})[./](\\d{1,2})[./](\\d{4})/;\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n\n// \"06/01/2027\" (day/month/year) -> \"6 Jan 2027\", so nobody reads it as June 1st\nfunction formatDate(title) {\n  const m = String(title).match(DATE);\n  if (!m) return '';\n  const month = MONTHS[parseInt(m[2], 10) - 1];\n  return month ? `${parseInt(m[1], 10)} ${month} ${m[3]}` : m[0];\n}\n\nfor (const item of $input.all()) {\n  // No entry for today at all: `Filter` passes an empty item on, which `If - has no value` relies on. Leave it alone.\n  if (!Array.isArray(item.json.item)) continue;\n\n  const isPlaceholder = it => CLOSED.test(String(it?.title ?? ''));\n  const placeholders = item.json.item.filter(isPlaceholder);\n  const dishes = item.json.item.filter(it => !isPlaceholder(it));\n\n  item.json.closed = placeholders.length > 0 && dishes.length === 0;\n  item.json.closedUntil = item.json.closed\n    ? (placeholders.map(it => formatDate(it.title)).find(Boolean) ?? '')\n    : '';\n  if (!item.json.closed) item.json.item = dishes;\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        272
+      ],
+      "id": "a9e53945-4472-4673-bb62-ba2315754dd6",
+      "name": "Detect Closure",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2cd2c237-f23c-4380-850b-aadc6a4d14c2",
+              "leftValue": "={{ $json.closed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -992,
+        256
+      ],
+      "id": "3371bb20-ec05-4776-9cd5-5e7a36567d0e",
+      "name": "If - Mensa closed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "30e476dd-bf74-4454-af40-07c9579f99e0",
+              "leftValue": "={{ $('When Executed by Another Workflow').first().json.source === 'schedule' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -688,
+        -96
+      ],
+      "id": "83315453-d2e9-48a8-a895-beecc1f9d4b4",
+      "name": "If - scheduled post"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        -192
+      ],
+      "id": "3477d044-2385-45e2-8ddf-fe5af1164fe1",
+      "name": "Closed - skip daily post"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "35da26b4-1564-468d-8321-3b3090681a3e",
+              "name": "text",
+              "value": "=:no_entry: **The Mensa is closed today**{{ $json.closedUntil ? ' and stays closed until and including ' + $json.closedUntil : '' }}.",
+              "type": "string"
+            },
+            {
+              "id": "e9bf1b6a-e971-4c1f-8315-6865da252733",
+              "name": "response_type",
+              "value": "in_channel",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -432,
+        -16
+      ],
+      "id": "59d1aa11-35fe-4378-877b-809c00f4feb7",
+      "name": "Closed notice"
     }
   ],
   "pinData": {},
@@ -857,7 +982,7 @@
       "main": [
         [
           {
-            "node": "If - has no value",
+            "node": "Detect Closure",
             "type": "main",
             "index": 0
           }
@@ -1244,6 +1369,71 @@
         [
           {
             "node": "Aggregate1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Closure": {
+      "main": [
+        [
+          {
+            "node": "If - Mensa closed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Mensa closed": {
+      "main": [
+        [
+          {
+            "node": "If - scheduled post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If - has no value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - scheduled post": {
+      "main": [
+        [
+          {
+            "node": "Closed - skip daily post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Closed notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Closed notice": {
+      "main": [
+        [
+          {
+            "node": "Limit",
             "type": "main",
             "index": 0
           }
